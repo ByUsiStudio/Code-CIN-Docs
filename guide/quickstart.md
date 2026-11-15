@@ -131,13 +131,16 @@ v5.9.0 起没有解释器/JIT 回退: 原生库缺失时会直接抛 `CPUSimulat
 8.0.0 起也可以走 `cincc` 原生机器码路径 (不经 C、不经字节码):
 
 ```bash
-codecin hello.cin --native            # 编译为 x86-64 ELF 并运行 (Windows 经 WSL)
+codecin hello.cin --native            # 编译为本机目标并运行 (Windows 出 PE, 其余出 ELF)
 codecin hello.cin --native-out hello  # 只构建, 不运行
+codecin hello.cin --native --build-target darwin/arm64   # 交叉目标: macOS arm64
 ```
 
 `--native` 需先构建 `cincc` (`cd codecin/native && go build -o cincc ./cmd/cincc`),
-或设置 `CODECIN_CINCC`。它覆盖语言子集: 没有 GUI/画布/音频、HTTP/DNS、FFI。
-完整宿主能力请用默认 `.sdgcc` 路径。
+或设置 `CODECIN_CINCC`。`--build-target` 支持 `linux/amd64`、`linux/arm64`、
+`windows/amd64`、`darwin/arm64`, 四个目标的产物格式与能力差异见
+[机器码目标与平台后端](/runtime/targets)。它覆盖语言子集: 没有 GUI/画布/音频、
+HTTP/DNS、FFI、命令行参数。完整宿主能力请用默认 `.sdgcc` 路径。
 
 内存默认 1 GiB (4 KiB 稀疏分页、按需提交), 大数组/大缓冲不再需要 `--mem-size`。
 

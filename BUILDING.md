@@ -90,9 +90,11 @@ Code CIN/
 堆基址 = `mem_size//2`, 栈顶 = `(mem_size-8) & ~0x7`。
 
 第二条主线是 **`cincc` 原生机器码**: `codecin prog.cin --native` 调用 Go 编译器
-`cincc` 直出 x86-64 ELF, 不经 C、不经 UCBC 字节码; `--native-out` 只构建不运行。
-需要先 `cd codecin/native && go build -o cincc ./cmd/cincc`, 或用 `CODECIN_CINCC`
-指定。`cincc` 覆盖语言子集 (无 GUI/音频/HTTP/DNS/FFI), 完整宿主能力请用默认路径。
+`cincc` 直出原生可执行文件 (x86-64 Linux ELF、Windows PE32+、arm64 Linux ELF、
+macOS arm64 Mach-O, 由 `--build-target` 选), 不经 C、不经 UCBC 字节码;
+`--native-out` 只构建不运行。需要先 `cd codecin/native && go build -o cincc ./cmd/cincc`,
+或用 `CODECIN_CINCC` 指定。`cincc` 覆盖语言子集 (无 GUI/音频/HTTP/DNS/FFI/命令行
+参数), 完整宿主能力请用默认路径。各目标的能力矩阵见 `docs/runtime/targets.md`。
 
 AOT 产物在这两条路径之外还有三种构建形态: **C 后端** (默认, 指令流 → C 源码 →
 GCC/Clang/`zig cc`)、**native 后端** (指令流 → `engine.NativeRuntime` Go 调用)、

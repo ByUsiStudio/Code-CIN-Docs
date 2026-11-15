@@ -1,5 +1,5 @@
 ---
-description: "Code CIN 的执行路径 (8.0.0): .sdgcc 默认 Go 原生引擎路径、--native 的 cincc 机器码路径、装载格式与两种路径的差异。"
+description: "Code CIN 的执行路径: .sdgcc 默认 Go 原生引擎路径、--native 的 cincc 机器码路径 (四种目标平台)、装载格式与两条路径的差异。"
 ---
 
 # 执行路径
@@ -38,27 +38,32 @@ Python 侧没有任何逐条解释开销。内存按段回传: Go 侧用脏页�
 ## 路径 B: `--native` 机器码执行
 
 ```text
-program.cin ──cincc (Go)──► x86-64 ELF ──► 操作系统直接执行
-                              │
-                              └─ Windows: 自动经 WSL 运行
+program.cin ──cincc (Go)──► 目标可执行文件 ──► 操作系统直接执行
+                              ├─ x86_64-linux   ELF64
+                              ├─ x86_64-windows PE32+
+                              ├─ aarch64-linux  ELF64
+                              └─ aarch64-darwin Mach-O (ad-hoc 签名)
 ```
 
 - `codecin prog.cin --native` 编译后在临时目录运行, 退出码即程序退出码;
 - `codecin prog.cin --native-out OUT` 只构建不运行, 产物写到 `OUT`;
-- `--build-target linux/amd64` 映射为 `cincc -target x86_64-linux`; CLI 只接受该目标
-  (别名 `linux/x86_64`), 其它值报 `cincc 暂不支持目标`;
+- `--build-target <OS/ARCH>` 选目标, 支持 `linux/amd64`、`linux/arm64`、
+  `windows/amd64`、`darwin/arm64` (别名 `x86_64` / `aarch64`); 不指定时
+  Windows 宿主默认 `windows/amd64`, 其余宿主默认 `linux/amd64`;
 - `cincc` 按 `CODECIN_CINCC` 环境变量 → `codecin/native/cincc(.exe)` →
   `PATH` 的顺序查找。
 
 ::: warning 原生路径不是默认路径的完全替代
 `cincc` 当前支持纯计算、字符串/数组/struct/全局变量、分支/循环、函数调用、
-多文件 `import`、`malloc`、时间/随机/休眠、文件/目录、cwd/chdir/os_name/temp_dir
-与 TCP/UDP。未实现 GUI/画布/音频、HTTP/HTTPS/DNS、FFI。需要这些能力时请使用默认
-`.sdgcc` 路径。
+多文件 `import`、`malloc`、时间/随机/休眠、文件/目录 (含 `dir_list` /
+`file_copy` / `file_move` / `path_abs` / `is_dir` / `file_mtime`)、
+cwd/chdir/os_name/temp_dir, 以及 x86-64 Linux 上的 TCP/UDP。
+未实现 GUI/画布/音频、HTTP/HTTPS/DNS、FFI、`cpu_count`/`arch_name`、命令行参数。
+需要这些能力时请使用默认 `.sdgcc` 路径。
 
-`cincc` 自身接受 `x86_64-linux`、`aarch64-linux`、`x86_64-windows` 三个 `-target`,
-可直接输出 ELF 或 PE32+; CLI 的 `--build-target` 只开放 `linux/amd64`。AArch64 产物
-目前只做结构校验, 没有运行验证。
+四个目标的容器与功能号差异见 [机器码目标与平台后端](/runtime/targets); 简述:
+Windows 后端缺 `path_abs` 与网络, 两个 AArch64 后端缺 TCP/UDP, `aarch64-darwin`
+必须带 ad-hoc 签名才能被 macOS 加载。
 :::
 
 ::: tip AOT 的三种执行形态
@@ -137,10 +142,12 @@ Go 引擎侧实现, 与默认整程序执行同路径, 没有能力差异。`--s
 | 沙箱运行 (禁宿主能力) | `codecin prog.cin --sandbox` |
 | 交付给别人运行 | `--build-exe` (见 [AOT](/runtime/aot)) |
 | 想要独立机器码、不经字节码 | `--native` / `--native-out` (语言子集, 见上) |
+| 产物要跑在 Apple Silicon / arm64 Linux | `--native-out` + `--build-target darwin/arm64` / `linux/arm64` |
 
 ## 相关页面
 
 - [二进制格式](/runtime/formats) — `.sdgcc` / `.bin` / `.crom` 的结构与兼容性
+- [机器码目标与平台后端](/runtime/targets) — 四个 `-target` 的容器、系统调用与功能号矩阵
 - [Go 原生运行时](/runtime/native) — 原生库加载、cincc 编译与宿主能力边界
 - [内存与运行时开关](/tools/memory-cache) — 1 GiB 稀疏分页与运行期选项
 - [日志与错误输出](/tools/logging) — 日志级别与错误报告

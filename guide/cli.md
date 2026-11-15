@@ -199,15 +199,21 @@ CIN 库文件用 `extern function` / `extern int` 声明跨对象符号; 无 `ma
 
 | 选项 | 说明 |
 |------|------|
-| `--native` | 用 `cincc` 编译当前 `.cin` 源文件为可执行文件并运行; Windows 下自动改用 WSL 执行 |
+| `--native` | 用 `cincc` 编译当前 `.cin` 源文件为可执行文件并运行 (Windows 宿主默认出 PE, 其余宿主默认出 Linux ELF) |
 | `--native-out <OUT>` | 同 `--native`, 但只构建不运行, 产物写到 `OUT` |
-| `--build-target linux/amd64` | 传给 `cincc -target x86_64-linux`; CLI 目前只映射 `linux/amd64` (别名 `linux/x86_64`), 其它值会报 `cincc 暂不支持目标` |
+| `--build-target <OS/ARCH>` | 传给 `cincc -target`, 可选 `linux/amd64`、`linux/arm64`、`windows/amd64`、`darwin/arm64` (别名 `x86_64` / `aarch64`); 其它值报 `cincc 暂不支持目标` |
 
 ```bash
-codecin hello.cin --native          # 编译并运行
-codecin hello.cin --native-out hi   # 只产出 hi
+codecin hello.cin --native                                # 编译并运行 (宿主默认目标)
+codecin hello.cin --native-out hi                          # 只产出 hi
 codecin hello.cin --native --build-target linux/amd64
+codecin hello.cin --native-out hi.arm --build-target linux/arm64
+codecin hello.cin --native-out hi.exe --build-target windows/amd64
+codecin hello.cin --native-out hi.mac --build-target darwin/arm64
 ```
+
+`--build-target` 的 `OS/ARCH` → `-target` 映射、四个目标的产物容器与能力差异见
+[机器码目标与平台后端](/runtime/targets)。
 
 `cincc` 的查找顺序为 `CODECIN_CINCC` 环境变量 → `codecin/native/cincc(.exe)` →
 `PATH`; 未找到时会提示先构建:
@@ -218,16 +224,20 @@ cd codecin/native && go build -o cincc ./cmd/cincc
 
 ::: warning 原生路径的能力子集
 当前支持: 控制台输出、字符串、数组/struct/全局变量、分支/循环、函数与参数、
-多文件 `import`、`malloc`、`time` / `rand` / `sleep`、文件/目录、`cwd` / `chdir` /
-`os_name` / `temp_dir`、TCP/UDP。
+多文件 `import`、`malloc`、`time` / `rand` / `sleep`、文件/目录 (含
+`dir_list` / `file_copy` / `file_move` / `path_abs` / `is_dir` / `file_mtime`)、
+`cwd` / `chdir` / `os_name` / `temp_dir`, 以及 x86-64 Linux 上的 TCP/UDP。
 
-尚未实现: GUI/画布/音频、HTTP/HTTPS/DNS、FFI。
+尚未实现: GUI/画布/音频、HTTP/HTTPS/DNS、FFI、`cpu_count` / `arch_name`、
+命令行参数与交互式输入。
 `--native` 也不使用 Python 侧的 `--seed` / `--sandbox` / `--bounds-check` / `--save`
 等运行期配置。
 
-`cincc` 自身接受 `x86_64-linux`、`aarch64-linux`、`x86_64-windows` 三个 `-target`;
-CLI 只开放 `linux/amd64`。直接调用 `cincc -target x86_64-windows -o app.exe app.cin`
-可产出 PE32+。
+`cincc` 的四个 `-target` 是 `x86_64-linux`、`x86_64-windows`、`aarch64-linux`、
+`aarch64-darwin`。Windows 宿主不指定 `--build-target` 时默认走本机 PE; 若程序用到
+Windows 后端尚未实现的宿主能力, CLI 会自动改用 `x86_64-linux` 并经 WSL 运行。
+Linux / macOS 宿主不指定时仍默认 `x86_64-linux` —— Apple Silicon 上要跑本机产物
+必须显式加 `--build-target darwin/arm64`。
 :::
 
 ## AOT 构建

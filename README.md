@@ -22,7 +22,9 @@ v8.0.0 的默认编译产物是 **`.sdgcc`** (CODE 段 = BIN v3), 并提供 **`c
 - **默认执行路径**: Python 侧负责编译/装载 (`.cin/.asm/.pl/.sdgcc/.bin/.crom`), 通过
   ABI v2 (`codecin_run_v2`) 一次调用回传寄存器/向量/NZCV/脏内存段/输出;
 - **原生机器码路径**: `codecin foo.cin --native` 调用 Go 编译器 `cincc`, 直接生成
-  x86-64 ELF (不经 C、不经 UCBC 字节码); `--native-out` 只产出二进制;
+  原生可执行文件 (x86-64 Linux ELF / Windows PE32+ / arm64 Linux ELF /
+  macOS arm64 Mach-O, 由 `--build-target` 选), 不经 C、不经 UCBC 字节码;
+  `--native-out` 只产出二进制;
 - **FFI 与网络**: `dlopen` / `dlsym` / `ffi_call` / `ffi_callf` / `lib_close`
   (标准库 `lib/ffi.cin`), `http_req` / `http_code` / `tcp_*` / `udp_*` /
   `dns_lookup` (标准库 `lib/net.cin`);
@@ -52,12 +54,14 @@ codecin basic.cin                                # 编译为 .sdgcc 并由原生
 codecin --build-info                             # 版本 / 平台 / 原生库状态
 codecin basic.cin --compile-only -o basic.sdgcc  # 仅编译为 .sdgcc 产物
 codecin basic.cin --build-exe basic              # AOT 独立可执行文件 (默认 C 后端)
-codecin basic.cin --native                       # cincc 直出 x86-64 ELF 并运行
+codecin basic.cin --native                       # cincc 直出原生可执行文件并运行
+codecin basic.cin --native-out app --build-target linux/arm64   # 交叉目标
 ```
 
 > 使用 `--native` / `mkn build --native` 时, `cincc` 需预先构建:
 > `cd codecin/native && go build -o cincc ./cmd/cincc`, 或用 `CODECIN_CINCC`
-> 指向已有编译器。Windows 会自动经 WSL 调用。
+> 指向已有编译器。四个 `-target` 与各平台能力差异见
+> [runtime/targets.md](runtime/targets.md)。
 
 > 原生库缺失或版本不匹配时, 程序启动即抛 `CPUSimulatorError` 并附重建指引。
 > `pip install codecin` 从 sdist 安装时会在用户机器上现场编译原生库。
@@ -90,7 +94,7 @@ docs/
 ├── language/               # CIN 语言: 词法/类型/运算符/控制流/函数/struct/数组/字符串/内建/宿主能力/模块
 ├── asm/                    # 汇编: 总览、语法参考、指令语义参考
 ├── stdlib/                 # 内置标准库总览与逐函数参考
-├── runtime/                # Go 原生运行时、.sdgcc/.bin/.crom 格式、AOT
+├── runtime/                # Go 原生运行时、机器码目标 (ELF/PE/Mach-O)、.sdgcc/.bin/.crom 格式、AOT
 ├── tools/                  # 日志与错误输出、性能分析、内存与运行时开关
 ├── reference/              # 指令集编码表、寄存器与内存模型、Python API、更新日志
 ├── dev/                    # 项目结构、编译原生库/cincc、测试与 CI、打包、扩展、贡献

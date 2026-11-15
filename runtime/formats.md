@@ -4,13 +4,17 @@ description: Code CIN 的二进制格式：.sdgcc 默认编译容器、.bin（CP
 
 # 二进制格式
 
-Code CIN 有三条不同的二进制产物线，用途完全不同：
+Code CIN 有三条字节码/内存类产物线，另有一条与之无关的原生可执行产物线：
 
 | 格式 | 是什么 | 谁产生 | 能否直接运行 |
 | --- | --- | --- | --- |
 | `.sdgcc` | **默认程序产物**：`SDGCC` 容器，`CODE` 段是完整 BIN v3，另带元数据/符号/源码清单 | `--compile` / `--compile-only` | 可以：`codecin prog.sdgcc` |
 | `.bin` | **兼容程序产物**：CPUSA 容器 + UCBC 字节码 + 初始内存段表 | `--compile` / `--compile-only` 或 `-o prog.bin` | 可以：`codecin prog.bin` |
 | `.crom` | **内存快照**：某个时刻已分配页的段式快照（v4，可 zlib 压缩） | `--save` | **不可以**：它要配合 `.pl`/`.asm` 用 `--crom` 载入 |
+| ELF / PE32+ / Mach-O | **原生可执行文件**：机器码 + 极简头，不含字节码与段表 | `--native` / `cincc` | 可以，由操作系统直接执行 |
+
+原生可执行文件的容器布局（ELF64 单段、PE32+ 导入表、Mach-O 装载命令与 ad-hoc
+签名）不在本页范围，见[机器码目标与平台后端](/runtime/targets#容器布局要点)。
 
 这些格式魔数、版本号、头部布局都不一样，**互不通用**：把 `.crom` 当程序喂进去会失败，
 把 `.sdgcc` 当内存镜像同样不行。`.sdgcc` 的 `CODE` 段与 `.bin` 逐字节一致，因此
@@ -345,6 +349,7 @@ codecin basic.bin --disasm
 ## 相关页面
 
 - [执行路径](/guide/execution-paths)——默认 `.sdgcc` 路径与 `--native` 机器码路径
+- [机器码目标与平台后端](/runtime/targets)——ELF / PE32+ / Mach-O 的容器布局与 ad-hoc 签名
 - [Go 原生运行时](/runtime/native)——原生引擎如何接收段表并回传脏内存段
 - [AOT 独立可执行文件](/runtime/aot)——C/Go 后端产物与内嵌字节码静态单文件
 - [寄存器与内存模型](/reference/registers-memory)——1 GiB 稀疏分页与内存布局

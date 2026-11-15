@@ -35,8 +35,8 @@ features:
     details: math / str / array / sort / conv / rand / json / time / io / gui / ffi / net / termux 等随 pip 包分发, import 即用; 8.0.0 新增 a_rotate、sort_merge、bi_div、c_to_base、io_copy、http_status_text、codec_base32_encode、val_is_email、fmt_bytes_size、t_date_utc、j_escape。
   - title: 可分析、可核对
     details: rich 超详细日志与彩色错误面板、--disasm 反汇编、指令级性能统计、--build-info 核对原生库与包版本。
-  - title: 两种原生产物
-    details: --build-exe 用 C 后端或 Go 后端产出静态单文件; --native 调用 Go 编译器 cincc 直出 x86-64 ELF (不经 C、不经字节码)。
+  - title: 四个机器码目标
+    details: --build-exe 用 C 后端或 Go 后端产出静态单文件; --native 调用 Go 编译器 cincc 直出原生可执行文件 —— x86-64 Linux ELF、Windows PE32+、arm64 Linux ELF 与 macOS arm64 Mach-O (含 ad-hoc 签名), 不经 C、不经字节码。
   - title: 独立编译与链接
     details: --emit-object 生成可重定位对象, --link 合并 CIN/ASM/PL 对象与 .colib 静态库, 支持 extern 函数/全局、数据重定位、链接期优化与 --gc-sections。
   - title: 宿主能力开箱可用
@@ -106,12 +106,16 @@ msg: ASCIZ "Hello, Code CIN!"
 codecin hello.cin
 ```
 
-8.0.0 起还可走 `cincc` 原生机器码主线 (不经 C、不经 UCBC 字节码):
+`cincc` 原生机器码主线（不经 C、不经 UCBC 字节码）可以出四种目标：
 
 ```bash
-codecin hello.cin --native        # 编译并运行 (x86-64 ELF; Windows 自动经 WSL)
-codecin hello.cin --native-out hi # 只产出二进制
+codecin hello.cin --native                              # 编译并运行 (宿主默认目标)
+codecin hello.cin --native-out hi                       # 只产出二进制
+codecin hello.cin --native-out hi.mac --build-target darwin/arm64
+codecin hello.cin --native-out hi.arm --build-target linux/arm64
 ```
+
+四个目标的产物格式与能力差异见 [机器码目标与平台后端](/runtime/targets)。
 
 ## 文档地图
 
@@ -122,7 +126,7 @@ codecin hello.cin --native-out hi # 只产出二进制
 | CIN 语言 | 词法、类型、变量、运算符、控制流、函数、struct、数组、字符串、内建、宿主能力、模块 | [语言总览](/language/) |
 | 汇编 / ISA | 汇编语法 (ASM 与 PL 两种风格)、112 条指令语义、指令编码表 | [汇编总览](/asm/) |
 | 标准库 | 41 个内置库的逐函数参考 | [标准库总览](/stdlib/) |
-| 运行时 | Go 原生运行时、执行路径、`.sdgcc`/`.bin`/`.crom` 格式、AOT 与 cincc 原生产物 | [Go 原生运行时](/runtime/native) |
+| 运行时 | Go 原生运行时、执行路径、四种机器码目标、`.sdgcc`/`.bin`/`.crom` 格式、AOT 与 cincc 原生产物 | [Go 原生运行时](/runtime/native) |
 | 工具 | 日志与错误输出、性能分析、内存与运行时开关 | [日志与错误输出](/tools/logging) |
 | 参考 | 指令编码表、寄存器与内存模型、Python 嵌入 API、更新日志 | [寄存器与内存模型](/reference/registers-memory) |
 | 开发者 | 项目结构、编译原生库、测试与 CI、打包发布、扩展指令、贡献指南 | [项目结构](/dev/structure) |

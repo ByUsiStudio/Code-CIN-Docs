@@ -13,7 +13,7 @@ export default defineConfig({
   lang: 'zh-CN',
   title: 'Code CIN',
   description:
-    'Code CIN —— 简洁的类 C 高级语言与跨平台运行时: CIN/PL/ASM 工具链、.sdgcc 编译产物、Go 原生引擎默认执行、cincc 直出机器码。',
+    'Code CIN —— 简洁的类 C 高级语言与跨平台运行时: CIN/PL/ASM 工具链、.sdgcc 编译产物、Go 原生引擎默认执行、cincc 直出 x86-64 / arm64 机器码。',
 
   // 仓库文档 (非站点页面): 保留在主仓库/子仓库中供开发查阅, 不打进站点
   srcExclude: [
@@ -98,6 +98,7 @@ export default defineConfig({
         items: [
           { text: '执行路径', link: '/guide/execution-paths' },
           { text: 'Go 原生运行时', link: '/runtime/native' },
+          { text: '机器码目标与平台后端', link: '/runtime/targets' },
           { text: '二进制格式', link: '/runtime/formats' },
           { text: 'AOT 独立可执行文件', link: '/runtime/aot' }
         ]
@@ -256,6 +257,7 @@ export default defineConfig({
           items: [
             { text: '执行路径', link: '/guide/execution-paths' },
             { text: 'Go 原生运行时', link: '/runtime/native' },
+            { text: '机器码目标与平台后端', link: '/runtime/targets' },
             { text: '二进制格式 (.bin/.crom)', link: '/runtime/formats' },
             { text: 'AOT 独立可执行文件', link: '/runtime/aot' }
           ]

@@ -124,8 +124,10 @@ echo 42 | codecin prog.cin --log-level ERROR
   与 JIT 已移除, `--no-native`、`--jit`、`--step`、`--profile`、`--mmu`、
   `--debug-server`、`--stats` 等选项也随之删除; `--debug` 保留, 等价于强制
   `--log-level DEBUG` 并在退出时打印 CPU 现场;
-- 原生机器码: `--native` 调用 Go 编译器 `cincc` 直出 x86-64 ELF, 不经 C 也不经
-  字节码; `--native-out` 只构建不运行。
+- 原生机器码: `--native` 调用 Go 编译器 `cincc` 直出原生可执行文件 (x86-64 Linux
+  ELF、Windows PE32+、arm64 Linux ELF、macOS arm64 Mach-O, 由 `--build-target` 选),
+  不经 C 也不经字节码; `--native-out` 只构建不运行。目标与能力矩阵见
+  [机器码目标与平台后端](/runtime/targets)。
 
 详见 [执行路径](/guide/execution-paths)。
 

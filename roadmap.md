@@ -41,16 +41,20 @@
 **已完成**
 
 - `.sdgcc` 默认产物，兼容读取 BIN v3；`cvm` 读 `mkn.toml` 多文件。
-- `cincc`（Go）直出 x86-64 ELF，覆盖：控制台、字符串全套、数组/struct/全局、
+- `cincc`（Go）直出四种目标的原生可执行文件：`x86_64-linux`（ELF64）、
+  `x86_64-windows`（PE32+）、`aarch64-linux`（ELF64）、`aarch64-darwin`
+  （Mach-O + ad-hoc 签名）。覆盖：控制台、字符串全套、数组/struct/全局、
   分支与循环、函数与实参、多文件 `import`、`malloc`、时间/随机/休眠、
-  文件与目录、TCP、UDP。
-- Python `codecin --native`、`mkn build --native` 均调用 `cincc`。
+  文件与目录（含 `dir_list` / `file_copy` / `path_abs` / `is_dir` / `file_mtime`）、
+  TCP/UDP（仅 x86-64 Linux）。
+- Python `codecin --native`、`mkn build --native` 均调用 `cincc`, 并支持
+  `--build-target linux/amd64|linux/arm64|windows/amd64|darwin/arm64`。
 - 测试：Python 91 项、`go test ./mc`、`go vet` 全绿。
 
 **未完成（本文目标）**
 
-- 未移除自带指令集；Windows PE 未做；AArch64 仅骨架（无 qemu 验证）；
-  GUI/音频/画布/HTTP/DNS 未做。
+- 未移除自带指令集；Windows PE 与 AArch64/macOS 已实现（见 `runtime/targets.md`），
+  但两个 AArch64 目标仍缺真机验证；GUI/音频/画布/HTTP/DNS/FFI 未做。
 
 **代码足迹（用于估算删除/迁移工作量）**
 

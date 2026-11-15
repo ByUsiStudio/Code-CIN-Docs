@@ -129,9 +129,17 @@ codecin/native/
 │   ├── tokenizer.go / parser.go / types.go / codegen.go
 │   ├── syscalls.go           # 生成物: SYS 功能号常量 (勿手改)
 │   └── compile_test.go
-├── mc/                       # cincc 原生编译器: 指令选择/寄存器分配/ELF 写出
-│   ├── *.go                  # x86-64 稳定, AArch64 骨架; runtime 内建
-│   └── *_test.go             # go test ./mc
+├── mc/                       # cincc 原生编译器: 指令选择 / 寄存器分配 / 容器写出
+│   ├── x86_64.go             # x86-64 编码器 + 系统调用分发 (Linux 与 Windows 共用)
+│   ├── x86_64_dirlist.go     # SYS 58 目录列举 (getdents64)
+│   ├── x86_64_fileops.go     # SYS 83-88 路径与文件元操作
+│   ├── win64*.go             # Win64 ABI / kernel32 导入表 / Win32 文件与目录
+│   ├── aarch64.go            # AArch64 编码器 (Linux 与 Darwin 共用)
+│   ├── aarch64_sys.go        # AArch64 系统调用分发
+│   ├── aarch64_io.go         # AArch64 文件/目录 (dirent64 与 getdirentries64)
+│   ├── aarch64_math.go       # pow / sin / cos / tan 软件实现
+│   ├── elf.go / elf_aarch64.go / pe.go / macho.go   # 四种容器写出与自检
+│   └── *_test.go             # go test ./mc (含 AArch64 解释器差分夹具)
 ├── aot/                      # AOT 产物运行时
 │   ├── aot.go                # aot.Main(bytecode, memImage) -> int (VM 后端)
 │   └── stub_main.go.txt      # VM 产物入口模板
@@ -163,8 +171,9 @@ codecin/native/
           整程序一次调用, 回传寄存器/向量/NZCV/脏内存段/输出
           动态库缺失时抛 CPUSimulatorError 并附重建指引, 无回退
 
-原生路径: .cin ─► cincc (Go) ─► x86-64 ELF ─► 操作系统直接执行
-          --native / --native-out; Windows 经 WSL; 覆盖语言子集
+原生路径: .cin ─► cincc (Go) ─► ELF64 / PE32+ / Mach-O ─► 操作系统直接执行
+          --native / --native-out + --build-target 选目标;
+          交叉产物 (非本机平台) 在 Windows 上经 WSL 运行; 覆盖语言子集
 ```
 
 ## `tests/` (测试套件)

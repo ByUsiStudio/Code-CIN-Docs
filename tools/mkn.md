@@ -66,7 +66,7 @@ tag = "v2.1.0"        # 或 rev = "<commit>"
 | `mkn new <name>` | 创建标准项目（`--dir`、`--version`、`--description`、`--force`） |
 | `mkn init` | 在当前目录初始化（允许非空目录） |
 | `mkn build` / `mkn compile` | 编译；有 `main` 默认产出 `.sdgcc`，库项目产出 `.co` |
-| `mkn build --native` | 调用 `cincc` 直接产出机器码 (不经 C/字节码; 目前仅 `.cin` 入口) |
+| `mkn build --native` | 调用 `cincc` 直接产出机器码 (不经 C/字节码; 目前仅 `.cin` 入口), 可用 `--build-target` 选平台 |
 | `mkn run -- <args>` | 编译并运行 |
 | `mkn test` | 运行 `src/test/**/*.cin` 与 `tests/**/*.cin`；`--filter` 按路径子串筛选 |
 | `mkn package` | 生成 `target/<name>-<version>.mkn` |
@@ -83,8 +83,9 @@ tag = "v2.1.0"        # 或 rev = "<commit>"
 
 - `build` / `compile`：`-o` / `--output`（可显式写成 `.bin`、`.co`）、`--release`
   （优化级别至少为 2）、`--optimize {0,1,2,3}`、`--mem-size <字节>`、
-  `--bounds-check`、`--no-deps`、`--native`、`--clean`（构建前清理 `target/`）、
-  `--package`（构建后同时打包）；
+  `--bounds-check`、`--no-deps`、`--native`、`--build-target <OS/ARCH>`
+  （仅与 `--native` 搭配）、`--clean`（构建前清理 `target/`）、`--package`
+  （构建后同时打包）；
 - `run`：`--release`、`--optimize`、`--mem-size`、`--no-deps`；
 - `test`：`--filter`、`--optimize`、`--mem-size`；
 - `package` / `install` / `deploy`：`--release`、`--optimize`、`--no-deps`；
@@ -110,12 +111,33 @@ tag = "v2.1.0"        # 或 rev = "<commit>"
 |------|------|
 | 可执行项目 (有 `main`) | `target/<name>-<version>.sdgcc` (CODE 段 = BIN v3) |
 | 库项目 (无 `main`) | `target/<name>-<version>.co` 可重定位对象 |
-| `mkn build --native` | `target/<name>-<version>` x86-64 ELF (需先构建 `cincc`) |
+| `mkn build --native` | `target/<name>-<version>` 原生可执行文件 (需先构建 `cincc`) |
 | `mkn package` | `target/<name>-<version>.mkn` 分发包 |
 
 默认构建会读取 `mkn.toml`，把入口与 `import` 闭包一起编译为多文件 `.sdgcc`。
 `--native` 目前只接受 `.cin` 入口, 且不解析 `mkn.toml` 的依赖闭包, 适合纯计算/文件/网络
 子集的小程序; 需要宿主 GUI/音频/FFI/HTTP 时用默认 `.sdgcc` 产物。
+
+### `--native` 的目标平台
+
+| `--build-target` | 产物 | 后缀 |
+| --- | --- | --- |
+| 不指定 (Windows 宿主) | PE32+ x86-64 | `.exe` |
+| 不指定 (Linux / macOS 宿主) | ELF64 x86-64 | 无 |
+| `linux/amd64`、`linux/x86_64` | ELF64 x86-64 | 无 |
+| `linux/arm64`、`linux/aarch64` | ELF64 AArch64 | 无 |
+| `windows/amd64`、`windows/x86_64` | PE32+ x86-64 | `.exe` |
+| `darwin/arm64`、`darwin/aarch64` | Mach-O arm64 (带 ad-hoc 签名) | 无 |
+
+```bash
+mkn build --native                                              # 宿主默认目标
+mkn build --native --build-target linux/arm64
+mkn build --native --build-target darwin/arm64 -o dist/app-mac
+```
+
+不支持的 `OS/ARCH` 直接报 `cincc 暂不支持目标 <OS/ARCH>`。四个目标各自实现了哪些
+系统调用、Windows 与 ARM64 少了什么，见
+[机器码目标与平台后端](/runtime/targets#功能号支持矩阵)。
 
 ## 库项目
 

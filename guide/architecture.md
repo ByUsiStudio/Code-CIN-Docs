@@ -10,7 +10,8 @@ Code CIN 是一门类 C 的高级语言加一套跨平台运行时 (VM)。8.0.0 
   Go 原生引擎一次调用执行整程序 (v5.9.0 起 native-only, 纯 Python 解释器与 JIT
   已整体移除);
 - 原生主线: `--native` 调用 Go 编译器 `cincc`, 直接生成目标机器码
-  (x86-64 ELF, cincc 另可输出 PE32+ 与 AArch64 ELF), 不经 C、不经字节码。
+  (x86-64 Linux ELF、Windows PE32+、arm64 Linux ELF、macOS arm64 Mach-O),
+  不经 C、不经字节码。
 
 除语言工具链外, 运行时还内置 2D 绘图画布 (导出 PNG)、联网音频播放与系统交互等宿主能力。
 
@@ -19,7 +20,7 @@ Code CIN 是一门类 C 的高级语言加一套跨平台运行时 (VM)。8.0.0 
 ```text
                       ┌─ 默认: Python 编译器/汇编器 ─► .sdgcc ─► Go 原生引擎 (ABI v2)
 prog.cin / prog.pl / ─┤
-prog.asm              └─ --native: cincc (Go) ─► x86-64 ELF / PE32+ / AArch64 ELF
+prog.asm              └─ --native: cincc (Go) ─► ELF64 / PE32+ / Mach-O (x86-64 与 arm64)
 ```
 
 | 主线 | 入口 | 中间产物 | 执行者 | 适用 |
@@ -140,7 +141,7 @@ prog.asm ─┘                                 │                             
 | `.co` | 可重定位对象 (未解析代码/数据标签、内存段、入口信息) | `--emit-object` | `--link` 合并 |
 | `.colib` | 静态库归档 (多个 `.co` 成员) | `--emit-archive` | `--link` 按未定义符号拉取 |
 | 独立可执行文件 | C 后端或 Go 后端生成的 native 机器码 / 内嵌字节码静态单文件 | `--build-exe` (auto/c/native/vm) | 直接执行, 无需任何运行时 |
-| `cincc` 产物 | 目标平台机器码 (x86-64 ELF / PE32+ / AArch64 ELF) | `--native` / `--native-out` / `cincc` | 直接执行, 不经字节码 |
+| `cincc` 产物 | 目标平台机器码 (x86-64 ELF / PE32+ / arm64 ELF / Mach-O) | `--native` / `--native-out` / `cincc` | 直接执行, 不经字节码 |
 
 旧 BIN v2 / CROM v3 产物仍可读取; BIN v2 的 `--mem-size` 必须与文件头一致,
 否则加载阶段会报错并提示重新编译或匹配旧布局。细节见

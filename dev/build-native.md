@@ -175,9 +175,23 @@ go build -o cincc.exe .\cmd\cincc
 ./cincc -h
 ```
 
-当前稳定目标为 `x86_64-linux`; Python CLI 的 `--build-target linux/amd64` 会映射为
-`cincc -target x86_64-linux`。Windows 上 `codecin --native` 会自动通过 WSL 调用
-`cincc`。
+`cincc` 的 `-target` 有四个：`x86_64-linux`（默认）、`x86_64-windows`（PE32+）、
+`aarch64-linux`（ELF64）、`aarch64-darwin`（Mach-O + ad-hoc 签名）。各目标的容器
+布局、系统调用 ABI 与已实现的功能号见[机器码目标与平台后端](/runtime/targets)。
+
+```bash
+./cincc -o app      app.cin                          # x86_64-linux
+./cincc -o app.exe  -target x86_64-windows  app.cin
+./cincc -o app-arm  -target aarch64-linux   app.cin
+./cincc -o app-mac  -target aarch64-darwin  app.cin
+```
+
+`-target` 要写在入口文件之前：Go 的 flag 解析遇到第一个位置参数就停止。
+
+Python CLI 与 mkn 用 `OS/ARCH` 写法映射到这些目标（`linux/amd64` → `x86_64-linux`
+等），完整映射表见[命令行参考](/guide/cli#原生机器码构建-cincc)。Windows 上
+`codecin --native` 默认走本机 PE，只有程序用到 Windows 后端尚未实现的宿主能力时
+才回退到 Linux ELF + WSL。
 
 ## 静态链接策略与 `CODECIN_STATIC`
 

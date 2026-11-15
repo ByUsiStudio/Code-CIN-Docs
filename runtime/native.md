@@ -23,7 +23,7 @@ Python 侧用 `ctypes` 载入。v5.9.0 起项目是 **native-only**——纯 Pyt
 | AOT 代码生成 | `codecin/codegen.py`、`native_codegen.py` | C 后端 / 旧 Go native 后端 |
 | 对象/链接 | `codecin/object.py` | `.co` 对象、重定位、`.colib` 归档、GC |
 | 语言实现核心（Go） | `codecin/native/compiler/`、`codecin/native/engine/` | CIN 编译器、字节码 VM、CROM 编解码、宿主能力 |
-| 原生编译器（Go） | `codecin/native/mc/`、`codecin/native/cmd/cincc/` | CIN → x86-64/AArch64 指令选择、寄存器分配、ELF 写出 |
+| 原生编译器（Go） | `codecin/native/mc/`、`codecin/native/cmd/cincc/` | CIN → x86-64 / AArch64 指令选择、寄存器分配、ELF / PE32+ / Mach-O 写出 |
 | AOT 运行时（Go） | `codecin/native/aot/`、`codecin/native/engine/native.go` | 独立可执行文件内嵌的 VM 入口 / native 指令原语 |
 | ABI 桥 | `codecin/native.py` | `ctypes` 载入共享库、请求编解码、结果解析 |
 
@@ -242,8 +242,12 @@ go build -o cincc ./cmd/cincc
 ```
 
 产物默认在 `codecin/native/cincc`（Windows 为 `cincc.exe`），也可用
-`CODECIN_CINCC` 指向任意位置。`cincc -h` 查看 `-o` / `-target` / `-v` 参数；
-当前稳定目标为 `x86_64-linux`（`--build-target linux/amd64`）。
+`CODECIN_CINCC` 指向任意位置。`cincc -h` 查看 `-o` / `-target` / `-lib` / `-v` 参数。
+
+`-target` 有四个：`x86_64-linux`（默认）、`x86_64-windows`、`aarch64-linux`、
+`aarch64-darwin`。Python 侧的 `--build-target` 用 `OS/ARCH` 写法映射过去
+（`linux/amd64`、`windows/amd64`、`linux/arm64`、`darwin/arm64`）；各目标的容器布局、
+系统调用 ABI 与功能号矩阵见[机器码目标与平台后端](/runtime/targets)。
 
 ### 验证命令
 
@@ -290,8 +294,10 @@ codecin --build-info --json
 与默认 `.sdgcc` 整程序执行同一路径：
 
 > `--native` 的 `cincc` 产物只实现其中一个子集（控制台、字符串/数组/struct、
-> 文件/目录、时间/随机/休眠、TCP/UDP 等）；GUI/音频/画布、HTTP/DNS、FFI 尚未实现。
-> 需要完整宿主能力时请用默认 `.sdgcc` 路径。
+> 文件/目录含 `dir_list`/`file_copy`/`path_abs`/`is_dir`/`file_mtime`、
+> 时间/随机/休眠、x86-64 Linux 上的 TCP/UDP 等）；GUI/音频/画布、HTTP/DNS、FFI、
+> 命令行参数尚未实现。需要完整宿主能力时请用默认 `.sdgcc` 路径。
+> 逐目标的差异见[机器码目标与平台后端](/runtime/targets#功能号支持矩阵)。
 
 | SYS 区段 | 能力 | Go 侧实现 |
 | --- | --- | --- |
