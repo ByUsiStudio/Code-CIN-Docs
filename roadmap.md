@@ -1,228 +1,157 @@
 # Code CIN 后续更新目标（Roadmap）
 
-> 起点：7.22.10 收尾发布（2026-11-07）
+> 起点：**8.1.2（2026-11-15）**
 > 主线方向：**CIN → Go 编译器 → 目标机器码**，Python 只保留 CLI 与日志。
-> 本文按版本节奏组织，每个阶段都给出可验收的完成定义（DoD）。
+> 本文按「已落地 / 待补 / 已决 / 待决」组织，每项都给可验收的完成定义（DoD）。
 
 ---
 
-## 0. 总体节奏
+## 0. 基线与结论（8.1.2 实测）
 
-| 版本 | 主题 | 关键结果 |
-|---|---|---|
-| **7.23.0** | 机器码后端补齐 | Windows PE 直出；AArch64 可运行；剩余常用 syscall |
-| **7.24.0** | 移除自带指令集（阶段 2） | 删除 `.asm`/BIN/UCBC/`.crom`/VM 执行层，仅保留 `.sdgcc` 兼容读取 |
-| **8.0.0** | 编译器统一到 Go（阶段 3） | 删除 Python 编译器与内部 IR，Python 只剩 CLI/日志 |
-| 8.x | 运行时扩展 | GUI / 音频 / 画布 / HTTP / DNS / 更多平台 |
-
----
-
-## 0.1 8.0.x 本轮能力补强（2026-11 已实现）
-
-| 能力 | 用法 | 行为 |
-|---|---|---|
-| 通用系统调用 | `syscall(nr, a0..a4)` / `syscall_str(nr, ...)` | 运行期按 **ISA SYS 号**直接分派宿主能力, 不做平台封装; 平台差异与参数适配完全交给用户源码 |
-| 相对路径通配导入 | `import "./src/*.cin"` | 按路径排序展开并去重, 仅收录 `.cin`; 多文件项目不必逐条维护 import |
-| 平台专用源码 | `foo_win.cin` / `foo_linux.cin` / `foo_macos.cin` / `foo_android.cin` | 导入 `foo.cin` 时优先选当前平台文件, 缺失则回退 `foo.cin`; `CIN_TARGET_PLATFORM` 可覆盖 |
-
-边界与约定:
-
-- `syscall()` 依赖运行期分派, 默认 Go 引擎（含沙箱/VM）可用;
-  `--native`（cincc 机器码后端）与 C AOT 后端会明确报错, 不静默降级。
-- 平台后缀按**编译期平台**选择: Windows → `win`, Linux → `linux`,
-  macOS → `macos`, Android/Termux → `android`（Termux 优先于 linux）。
-- 通配支持 `*` / `?`; `*` 展开时排除其它平台专用文件, 当前平台专用文件
-  优先于同名基础文件, 结果按路径排序。
-
----
-
-## 1. 现状基线（7.22.10）
-
-**已完成**
-
-- `.sdgcc` 默认产物，兼容读取 BIN v3；`cvm` 读 `mkn.toml` 多文件。
-- `cincc`（Go）直出四种目标的原生可执行文件：`x86_64-linux`（ELF64）、
-  `x86_64-windows`（PE32+）、`aarch64-linux`（ELF64）、`aarch64-darwin`
-  （Mach-O + ad-hoc 签名）。覆盖：控制台、字符串全套、数组/struct/全局、
-  分支与循环、函数与实参、多文件 `import`、`malloc`、时间/随机/休眠、
-  文件与目录（含 `dir_list` / `file_copy` / `path_abs` / `is_dir` / `file_mtime`）、
-  TCP/UDP（仅 x86-64 Linux）。
-- Python `codecin --native`、`mkn build --native` 均调用 `cincc`, 并支持
-  `--build-target linux/amd64|linux/arm64|windows/amd64|darwin/arm64`。
-- 测试：Python 91 项、`go test ./mc`、`go vet` 全绿。
-
-**未完成（本文目标）**
-
-- 未移除自带指令集；Windows PE 与 AArch64/macOS 已实现（见 `runtime/targets.md`），
-  但两个 AArch64 目标仍缺真机验证；GUI/音频/画布/HTTP/DNS/FFI 未做。
-
-**代码足迹（用于估算删除/迁移工作量）**
-
-| 文件 | 行数 | 去向 |
-|---|---:|---|
-| `codecin/assembler.py` | 556 | 阶段 2 删除 |
-| `codecin/disasm.py` | 120 | 阶段 2 删除 |
-| `codecin/aot.py` | 879 | 阶段 2 删除（改由 `cincc` 承担） |
-| `codecin/cvm.py` | 607 | 阶段 2 改造（只保留 `.sdgcc` 读取） |
-| `codecin/sdgcc.py` | 395 | 保留（容器） |
-| `codecin/cin.py` | 3794 | 阶段 3 迁移到 Go 后删除 |
-| `codecin/cbackend.py` | 2783 | 阶段 2 删除（VM→C 过渡管线） |
-| `codecin/nativegen.py` | 718 | 阶段 2 删除（已 LEGACY） |
-| `codecin/native/`（Go） | ~16 500 | 保留并扩展 |
-
----
-
-## 2. 7.23.0 — 机器码后端补齐
-
-### 2.1 Windows PE 直出（P0）
-
-- **目标**：`cincc -target x86_64-windows` 产出可直接在 Windows 运行的 `.exe`。
-- **要点**：PE32+ 头、`.text/.rdata/.data` 节、导入表（`kernel32`：
-  `WriteFile`/`ReadFile`/`ExitProcess`/`GetStdHandle`）、Win64 ABI
-  （`rcx/rdx/r8/r9`，32 字节 shadow space）。
-- **DoD**：
-  - `cincc -target x86_64-windows -o hi.exe hi.cin` → 本机直接运行输出 `hi`；
-  - `println(42)`、`if/while`、`file_*` 至少各有 1 条本机运行测试；
-  - Python CLI 在 `--build-target windows/amd64` 下自动选择该后端。
-
-### 2.2 AArch64 可运行（P0）
-
-- **目标**：把 AArch64 骨架补到与 x86-64 同等覆盖面（`CALL/RET/PUSH/POP`、
-  `SYS 137/24/22/16/17/20/25`、`mmap` 内存模型）。
-- **前置**：需要 `qemu-aarch64`（WSL 内无，且 `sudo` 需密码）。
-  **决策点 D1**：安装 qemu / 提供静态二进制 / 仅在 CI 容器验证。
-- **DoD**：`hello`、`add(2,3)`、`while` 三个程序在 qemu 下输出与 x86-64 一致。
-
-### 2.3 剩余 syscall（P1）
-
-| SYS | 名称 | 实现要点 |
-|---|---|---|
-| 61 | GETENV | 读 `/proc/self/environ` 并查找键 |
-| 64/65/67 | HOSTNAME/USERNAME/HOMEDIR | `uname` / `getpwuid` 等价信息 |
-| 58 | DIRLIST | `getdents64` 遍历 |
-| 84/85 | FILECOPY/FILEMOVE | 读→写→（可选）`unlink` |
-| 86/87/88 | DIRREMOVE/ISDIR/MTIME | `rmdir` / `stat` |
-| 59/60 | EXEC/EXECOUTPUT | `fork`+`execve`+`pipe` |
-| 97/98 | HTTPGET/HTTPPOST | TCP 基础 + 手写请求/响应解析 |
-| 157 | DNSLOOKUP | `getaddrinfo` 不可用，需手写 DNS 报文或读 `/etc/hosts` |
-
-- **DoD**：每项至少 1 条真实环境测试（不允许仅"能编译"）。
-
-### 2.4 质量（P1）
-
-- 网络测试改为**随机端口 + 重试 + 失败清理**（当前固定端口曾被残留进程占用）。
-- `go test ./mc` 增加"指令编码字节快照"测试（防止寄存器/操作码回归）。
-- CI：Windows（本机跑 PE）+ WSL（跑 ELF）双流水线。
-
----
-
-## 3. 7.24.0 — 移除自带指令集（阶段 2，破坏性）
-
-### 3.1 删除范围
-
-| 对象 | 处理 |
+| 维度 | 现状 |
 |---|---|
-| `.asm` 汇编源码支持 | 删除解析与执行路径 |
-| `assembler.py` / `disasm.py` | 删除 |
-| BIN v3 / UCBC 写出 | 删除；**读取保留**（兼容旧产物） |
-| `.crom` | 删除 |
-| Go AOT 后端（`codecin/native/aot`） | 删除 |
-| `cbackend.py`（VM→C） | 删除 |
-| `nativegen.py` | 删除 |
-| VM 执行引擎（`codecin/native/engine`） | 保留只读 `.sdgcc` 兼容层，其余删除 |
-| `aot.py` | 删除，`--build-exe` 改走 `cincc` |
+| 机器码目标 | `x86_64-linux`（ELF64）、`x86_64-windows`（PE32+）、`aarch64-linux`（ELF64）、`aarch64-darwin`（Mach-O + ad-hoc 签名）四个目标均可产出 |
+| 内置标准库 | 41 个；机器码可编过 **x86_64-windows 34 个 / 其余三个目标 35 个**（今日复测，与 8.1.2 发布说明一致） |
+| 执行引擎 | 单一 Go 原生引擎（c-shared）；纯 Python 解释器与 JIT 已于 5.9.0 移除 |
+| 工具链 | `codecin` / `mkn` / `pic` / `cvm` 四个 Python 入口 + `cincc`（Go，内部编译器） |
+| 测试 | 1000+ 用例；覆盖率 72%（CI 门槛 70%）；CI 有 linux 全量 + 新增 windows PE 作业 |
+| Python | `requires-python >= 3.9`（CI 矩阵 3.9 / 3.11 / 3.13） |
 
-### 3.2 兼容策略
-
-- `.sdgcc` 的 `CODE` 段继续按 BIN v3 字节解释（旧文件可读）；
-- 旧 `.bin`/`.crom` 文件：给出明确升级提示（`codecin migrate` 子命令）。
-
-### 3.3 DoD
-
-- 全仓不再出现 UCPU 指令集作为执行层（只有 `.sdgcc` 数据格式向后兼容）；
-- `grep` 校验：无 `assembler`/`disasm`/`cbackend`/`UCBC` 写路径；
-- 全量测试（含旧产物读取）通过；
-- CHANGELOG 标注 **BREAKING**，附迁移指南。
+**四个目标的容器布局、系统调用 ABI、逐功能号矩阵见
+[`runtime/targets.md`](runtime/targets.md)**（该页是能力矩阵的唯一真源）。
 
 ---
 
-## 4. 8.0.0 — 编译器统一到 Go（阶段 3）
+## 1. 已落地（原计划的阶段目标，现已完成）
 
-- **目标**：删除 `cin.py`（Python 编译器），CLI 全量走 `cincc`。
-- **前置**：`cincc` 的语言面 = 现 Python 编译器（含全部标准库特性）。
-- **步骤**：
-  1. `codecin`（无 `--native`）也调用 `cincc`，产出 `.sdgcc` 或直接可执行；
-  2. 保留 `sdgcc.py` 作为容器读写库（或迁到 Go）；
-  3. 删除 `cin.py`、`cbackend.py` 残留、`nativegen.py`；
-  4. Python 仅剩 `cli.py`、`logging`、`mkn.py`（工程管理）。
-- **DoD**：Python 代码行数下降 > 60%；全链路测试只用 `cincc`。
-
----
-
-## 5. 8.x — 运行时扩展
-
-| 目标 | 说明 |
+| 原计划 | 结果 |
 |---|---|
-| GUI | 需平台后端：Win32 / X11；GUI 状态放进程内句柄表 |
-| 音频 | ALSA/PulseAudio（Linux）、WASAPI（Windows） |
-| 画布 | 软件光栅（无需 GPU）+ 可选 PNG 写出 |
-| 多平台 | arm32 / riscv64 后端（复用 IR，新增编码器） |
-| 包管理 | `mkn` 依赖解析 + 预编译 `.sdgcc` 缓存 |
+| Windows PE 直出 | 完成。`mc/x86_64.go` 的参数化编码器 + `mc/win64.go` 只留导入表/`.data`/PE 容器 |
+| AArch64 可运行 | 完成（ELF64 与 Mach-O 共用 `mc/aarch64.go`，三角/幂在 `aarch64_math.go` 软件实现） |
+| 剩余 syscall（7.23.0 表） | 大部分完成：`SYS 58/61/64/65/67/83/84–90` 在两个 Linux 目标落地；Windows 侧 15 个文件/目录功能号落 Win32 |
+| 通用系统调用 / 通配导入 / 平台专用源码 | 完成（8.0.x） |
+| GUI / 音频 / 画布 | **已完成**（Go 引擎 + Win32/X11 后端；`--native` 机器码路径不含这些能力，属设计约束） |
+
+> 上一版本页把 GUI/音频/画布列为「未完成」是过期的：它们在 8.0.x 已随 Go 引擎实现，
+> 只是不进机器码后端。
 
 ---
 
-## 6. 决策点（需要产品/架构确认）
+## 2. 待补（按优先级）
+
+### 2.1 机器码后端的 SYS 缺口（P1，决定 6–7 个库能否 `--native`）
+
+四个目标共同的缺口：
+
+| SYS | 名称 | 对应库 | 备注 |
+|---:|---|---|---|
+| 68 | TERMUX 专用 | `termux` | Termux 专属，Linux 侧可先返回「不支持」并说明 |
+| 117 | KEY* | `key` | 需要控制台输入（Win32 `ReadConsoleInput` / termios raw） |
+| 119 | GUI* | `gui` | 需要窗口句柄表与事件循环，工作量最大 |
+| 129 | GOSTD* | `gostd` | 一批 Go 标准库等价能力 |
+| 140 | FFI* | `ffi` | 需要 `dlopen`/`dlsym`/`LoadLibrary` |
+| 145 | NET*（TCP/UDP/DNS） | `net` | 目前只有 `x86_64-linux` 有 TCP/UDP |
+
+单目标缺口：`x86_64-windows` 还缺 **`SYS 83`（PATHABS）**，因此 `io.cin` 在该目标编不过。
+
+**DoD**：每补一个功能号，`cincc -target <t>` 编出对应库的产物，并新增一条**真实执行**
+测试（Windows 本机跑 PE / AArch64 走 `mc/emu_test.go` 差分），不许只验证「能编译」。
+
+### 2.2 真机验证（P1）
+
+- `x86_64-linux` 的 `SYS 58/83/84–88` 与 `aarch64-*` 两个目标：目前只有「逐条 objdump
+  反汇编核对」与「自写解释器差分」，**没有在真实 Linux / ARM 机器上跑过**（本机 WSL 被拦）。
+- **DoD**：CI 增加 `aarch64` 与 `x86_64-linux` 的 runner（或 qemu-user 作业），对四个目标
+  各跑一遍同一份 hello/fib/文件 IO 程序，输出与引擎逐字节一致。
+
+### 2.3 覆盖率（P2）
+
+70% 门槛余量只有 2 个百分点。最薄弱：`packaging/vcs.py`、`pic_registry.py`、`pic_api.py`、
+`pic_login.py`、`pic.py`、`toolchain.py`。
+
+**DoD**：上述模块各自 ≥ 60%，全仓 ≥ 75%，门槛提到 75%。
+
+### 2.4 SDK（P2）
+
+`SDK/` 目前只有一份 README。目标是把 `codecin_native.h` 的 C ABI 做成可用封装：
+四个平台各有能跑通的示例（加载库 → 运行一段 CIN → 取回输出）。
+
+**DoD**：`SDK/<平台>/` 下的示例能在对应平台编译并运行，且有一个自动化用例验证
+「示例与当前库 ABI 一致」。
+
+---
+
+## 3. 已决（本轮决策，不再列为待办）
+
+### 3.1 阶段 2/3 的「删除清单」：**不删，改成长期保留**
+
+上一版路线图把 `assembler.py` / `disasm.py` / `aot.py` / `cbackend.py` / `nativegen.py`
+（合计约 5.6k 行）标成「阶段 2 删除」。实际情况是：
+
+- `aot.py` + `cbackend.py` 仍是 `--build-exe`（C 后端）与对象/链接（`--emit-object`、
+  `--link`、`--emit-archive`）的实现，8.1.2 的 Python 测试大量覆盖它们；
+- `assembler.py` + `disasm.py` 支撑 `.pl`/`.asm` 输入与 `--disasm`；
+- `nativegen.py` 是 `--build-backend c` 的历史路径。
+
+**决策**：这些模块**长期保留**，并已在文件头标注 `LEGACY`（仅 `--build-backend` 与向后
+兼容使用，CLI/mkn 默认不再走）。真要删除，必须作为一次独立的 **BREAKING** 版本立项，
+前置条件是：`cincc` 覆盖全部语言面、`--build-exe` 改由 `cincc` 承担、旧产物有迁移命令。
+在这之前，路线图不再宣称「下一版就删」。
+
+### 3.2 Python 版本基线：3.9
+
+声明与 CI 矩阵统一到 `>=3.9`（原声明 3.8 从未被任何作业覆盖）。
+
+### 3.3 `docs/` 归属：独立仓库
+
+文档站是独立仓库；`.gitmodules` 已移除（它与索引长期不一致），`docs/` 整目录进
+`.gitignore`。本地克隆只用于对照查阅，不进本仓库版本控制。
+
+---
+
+## 4. 待决（需要产品/架构拍板）
 
 | 编号 | 问题 | 建议 |
 |---|---|---|
-| D1 | AArch64 运行验证手段（qemu 安装权限） | 允许安装 `qemu-user-static` |
-| D2 | 阶段 2 是否保留 VM 只读兼容层 | 保留一个版本周期，8.0 再删 |
-| D3 | `.asm` 用户是否需要迁移工具 | 提供 `codecin migrate` 提示即可 |
-| D4 | GUI/音频是否进入纯机器码后端 | 建议：机器码后端只做 syscall 封装，GUI 逻辑留在 CIN 标准库 |
+| D1 | AArch64 / Linux 的真机验证手段（qemu / 自建 runner / 仅解释器差分） | 用 GitHub Actions 的 arm runner + qemu-user 双保险 |
+| D2 | GUI/音频是否进入机器码后端 | 维持现状：机器码只做 SYS 封装，GUI 逻辑留在 CIN 标准库 |
+| D3 | arm32 / riscv64 后端 | 复用 IR，新增编码器；先做 riscv64（有 qemu 可直接验证） |
+| D4 | 预编译 `cincc` 是否继续入库 | 继续入库（不装 Go 的用户要用），但由 `tests/test_cincc_binary_freshness.py` 兜底一致性 |
 
 ---
 
-## 7. 里程碑看板
+## 5. 里程碑看板
 
-### 7.23.0
+### 8.1.x（维护）
 
-- [x] Windows PE 后端骨架（MOV/算术/CALL/RET/HALT 已验证退出码）
-- [ ] PE 控制台输出（WriteFile 调用返回失败，需 WinDbg/最小复现定位）
-- [ ] AArch64 覆盖面补齐 + qemu 验证
-- [ ] GETENV / DIRLIST / FILECOPY / ISDIR / MTIME
-- [ ] HTTP GET/POST
-- [ ] 网络测试随机端口 + 重试
-- [ ] CI 双平台（Windows PE + WSL ELF）
+- [x] Windows PE 完整后端（函数调用/递归/数组/字符串/文件 IO）
+- [x] AArch64 ELF + Mach-O（含 ad-hoc 签名）
+- [x] Linux x86-64 功能号补齐到与 ARM64 同水位
+- [x] 编译期 `const`、`FTOA` 真实十进制、x87 三角函数
+- [x] 预编译 `cincc` 与源码一致性门禁
+- [ ] `x86_64-windows` 补 `SYS 83`（解除 `io.cin` 限制）
 
-### 7.24.0
+### 8.2（下一次能力升级）
 
-- [ ] 删除 `assembler.py` / `disasm.py` / `aot.py` / `cbackend.py` / `nativegen.py`
-- [ ] 删除 BIN/UCBC 写出与 `.crom`
-- [ ] `.sdgcc` 只读兼容层 + `codecin migrate`
-- [ ] CHANGELOG BREAKING + 迁移指南
+- [ ] 机器码后端：`SYS 117`/`119`/`129`/`140`/`145`（按库收益从高到低排）
+- [ ] 四目标真机/模拟器验证进 CI
+- [ ] 覆盖率 75% 并把门槛同步提高
 
-### 8.0.0
+### 9.0（平台扩展）
 
-- [ ] `cincc` 覆盖 Python 编译器全部语言面
-- [ ] 删除 `cin.py`
-- [ ] Python 只剩 CLI / 日志 / 工程管理
-
-### 8.x
-
-- [x] 通用系统调用 `syscall()` / `syscall_str()`（运行期 SYS 号分派）
-- [x] 相对路径 `*` 通配导入
-- [x] `foo_(win|linux|macos|android).cin` 平台专用源码
-- [ ] GUI / 音频 / 画布
 - [ ] arm32 / riscv64 后端
-- [ ] 依赖缓存
+- [ ] SDK 四平台可运行示例
+- [ ] 依赖预编译缓存（`mkn` / `cvm`）
 
 ---
 
-## 8. 验收原则（所有阶段通用）
+## 6. 验收原则（所有阶段通用）
 
-1. **能跑才算完成**：每个能力必须有真实执行测试（WSL/Windows/qemu），
-   不接受"能编译"。
+1. **能跑才算完成**：每个能力必须有真实执行测试，不接受「能编译」。
 2. **失败要吵**：不支持的特性必须明确报错，不允许静默降级或产出会崩溃的二进制。
-3. **文档同步**：CHANGELOG 记录行为变化；`docs/` 更新能力矩阵。
-4. **版本纪律**：`codecin/__init__.py` 与 `version_gen.go` 单一来源同步，
-   release 前跑 `tests/test_version.py`。
+3. **文档同步**：CHANGELOG 记录行为变化；`docs/` 更新能力矩阵；能力数字以
+   `runtime/targets.md` 为准。
+4. **版本纪律**：`codecin/__init__.py` 与 `version_gen.go` 单一来源同步，release 前跑
+   `tests/test_version.py`。
+5. **缺工具不装哑**：依赖外部工具（Go / git / C 编译器）的用例必须 skip 并说明原因，
+   不能以「失败」掩盖环境缺失。

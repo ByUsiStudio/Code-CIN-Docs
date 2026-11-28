@@ -165,22 +165,22 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 
 | 功能号 | 能力 | 缺了会怎样 |
 | --- | --- | --- |
-| 93–96 | `cpu_count` / `arch_name` / `mem_info` / `is_android` | `cincc: 后端暂不支持指令: SYS 93` |
-| 97–99 | `http_get` / `http_post` / `download` | 网络库 `net.cin` 编译失败（SYS 145） |
+| 93–96 | `cpu_count` / `arch_name` / `mem_info` / `is_android` | `cincc: x86-64 后端暂不支持指令: SYS 93`（ARM64 前缀为 `ARM64`） |
+| 97–99 | `http_get` / `http_post` / `download` | HTTP 封装不可用（`net.cin` 实际先卡在 145） |
 | 100–102 | `sha256` / `base64` | — |
-| 117–125、128 | 键盘轮询与 GUI 窗口/鼠标 | `key.cin`（117）、`gui.cin`（119）失败 |
-| 129–131 | `arg_count` / `arg` / `readline` | `gostd.cin` 失败（SYS 129） |
+| 117–125、128 | 键盘轮询与 GUI 窗口/鼠标 | `key.cin`（117）、`gui.cin`（119）编译失败 |
+| 129–131 | `arg_count` / `arg` / `readline` | `gostd.cin` 失败（SYS 129）；`--native` 程序拿不到命令行参数 |
 | 140–144 | FFI `dlopen` / `dlsym` / `ffi_call` | `ffi.cin` 失败（SYS 140） |
 | 145–146 | `http_req` / `http_code` | `net.cin` 失败（SYS 145） |
-| 157 | `dns_lookup` | 用 `tcp_dial` 直连 IP 才可行 |
+| 157 | `dns_lookup` | 只能对 `tcp_dial` 直连 IP |
 | 39–50、59–62、68–79 | 音频 / 画布 / `exec` / `getenv` / Termux API | — |
 
 内置库的实测结论（`codecin/lib/*/src/*.cin` 共 41 个，全部带 `-lib codecin/lib`
 编译）：`x86_64-linux`、`aarch64-linux`、`aarch64-darwin` 三者都是 **35 个通过**，
 失败的 6 个恰好落在上表未实现区间（`ffi` 140、`gostd` 129、`gui` 119、`key` 117、
 `net` 145、`termux` 68）；`x86_64-windows` 是 **34 个**，多失败一个 `io.cin`
-（缺 `path_abs`，SYS 83）。换句话说，纯计算与文件/字符串类库在三个非 Windows
-目标上已经完全可用。
+（缺 `path_abs`，SYS 83）。也就是说除去这 6 个依赖宿主能力的库，其余纯计算、
+字符串、容器与文件类库在四个目标上都能编译通过（Windows 另需避开 `io.cin`）。
 
 ## AArch64 后端实现要点
 
