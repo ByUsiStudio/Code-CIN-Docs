@@ -62,7 +62,7 @@ cwd/chdir/os_name/temp_dir, 以及 x86-64 Linux 上的 TCP/UDP。
 需要这些能力时请使用默认 `.sdgcc` 路径。
 
 四个目标的容器与功能号差异见 [机器码目标与平台后端](/runtime/targets); 简述:
-Windows 后端缺 `path_abs` 与网络, 两个 AArch64 后端缺 TCP/UDP, `aarch64-darwin`
+Windows 后端缺网络, 两个 AArch64 后端缺 TCP/UDP, `aarch64-darwin`
 必须带 ad-hoc 签名才能被 macOS 加载。
 :::
 

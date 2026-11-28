@@ -77,14 +77,14 @@ mkn build --native --build-target linux/arm64               # 多文件工程
 | 目标 | 已实现 | 明显缺口 |
 | --- | --- | --- |
 | `x86_64-linux` | 0–17、20、22–26、28–38、51–58、63、66、83–92、137、147–150、153–156 | 80–82（path_join/basename/dirname）、93–96、117–131、140–146、157 |
-| `x86_64-windows` | 同上，另去 147–156，且缺 83 | 网络、`path_abs` |
+| `x86_64-windows` | 同上，另去 147–156 | 网络 |
 | `aarch64-linux` | 0–17、20、22–26、28–38、51–58、63、66、80–92、137 | 147–157（TCP/UDP/DNS）、93–96、117–131、140–146 |
 | `aarch64-darwin` | 与 `aarch64-linux` 同集 | 同上 |
 
 内置库实测（`codecin/lib/*/src/*.cin` 共 41 个，`-lib codecin/lib`）：
 `x86_64-linux` / `aarch64-linux` / `aarch64-darwin` 各 **35 通过**，
 失败 6 个是 `ffi`(140)、`gostd`(129)、`gui`(119)、`key`(117)、`net`(145)、
-`termux`(68)；`x86_64-windows` **34 通过**，多一个 `io`（缺 SYS 83）。
+`termux`(68)；四个目标都是 **35 通过**（`x86_64-windows` 在补齐 SYS 83 后追平）。
 
 ## 5. 内存与寄存器模型
 
@@ -151,7 +151,7 @@ AArch64 与 Mach-O 的验证方式是 **解释器差分**：`mc/emu_test.go` 里
 | 项 | 说明 |
 |---|---|
 | `SYS 80–82`（x86-64） | `path_join` / `path_basename` / `path_dirname`，AArch64 已实现，x86-64 两个目标都缺 |
-| `SYS 83`（Windows） | `path_abs`，`io.cin` 因此在 PE 目标下编译不过 |
+| ~~`SYS 83`（Windows）~~ | 已补齐（`winPathAbs` 走 `GetFullPathNameA`），`io.cin` 现可在 PE 目标编译 |
 | TCP / UDP / DNS | 只有 `x86_64-linux` 有（147–150、153–156）；AArch64 与 Windows 全缺 |
 | 命令行参数 / 行输入 | 129–131 全目标缺，`gostd.cin` 因此失败 |
 | FFI | 140–144 全目标缺 |

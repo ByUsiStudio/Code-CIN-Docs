@@ -154,7 +154,7 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 | 51–58 | 文件读写 / 追加 / 存在 / 删除 / 大小 / 建目录 / `dir_list` | ✓ | ✓ | ✓ | ✓ |
 | 63 / 66 | `os_name` / `cwd` | ✓ | ✓ | ✓ | ✓ |
 | 80–82 | `path_join` / `path_basename` / `path_dirname` | — | — | ✓ | ✓ |
-| 83 | `path_abs` | ✓ | — | ✓ | ✓ |
+| 83 | `path_abs` | ✓ | ✓ | ✓ | ✓ |
 | 84–88 | `file_copy` / `file_move` / `dir_remove` / `is_dir` / `file_mtime` | ✓ | ✓ | ✓ | ✓ |
 | 89–92 | `temp_dir` / `chdir` / `time_ms` / `sleep_ms` | ✓ | ✓ | ✓ | ✓ |
 | 137 | `allocframe` | ✓ | ✓ | ✓ | ✓ |
@@ -176,11 +176,15 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 | 39–50、59–62、68–79 | 音频 / 画布 / `exec` / `getenv` / Termux API | — |
 
 内置库的实测结论（`codecin/lib/*/src/*.cin` 共 41 个，全部带 `-lib codecin/lib`
-编译）：`x86_64-linux`、`aarch64-linux`、`aarch64-darwin` 三者都是 **35 个通过**，
-失败的 6 个恰好落在上表未实现区间（`ffi` 140、`gostd` 129、`gui` 119、`key` 117、
-`net` 145、`termux` 68）；`x86_64-windows` 是 **34 个**，多失败一个 `io.cin`
-（缺 `path_abs`，SYS 83）。也就是说除去这 6 个依赖宿主能力的库，其余纯计算、
-字符串、容器与文件类库在四个目标上都能编译通过（Windows 另需避开 `io.cin`）。
+编译）：四个目标都是 **35 个通过**，失败的 6 个恰好落在上表未实现区间
+（`ffi` 140、`gostd` 129、`gui` 119、`key` 117、`net` 145、`termux` 68）。
+也就是说除去这 6 个依赖宿主能力的库，其余纯计算、字符串、容器与文件类库在四个
+目标上都能编译通过。
+
+> `x86_64-windows` 此前是 34 个：`io.cin` 卡在 `SYS 83 path_abs`。该功能号已用
+> `GetFullPathNameA` 补齐（`mc/win64_fileio.go: winPathAbs`），Windows 因此追平
+> 另外三个目标。它的返回值语义与引擎 `filepath.Abs` 逐字对齐，由
+> `tests/test_features_native_windows.py::test_pe_path_abs_matches_engine` 守住。
 
 ## AArch64 后端实现要点
 
