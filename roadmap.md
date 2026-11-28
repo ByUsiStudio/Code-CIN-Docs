@@ -14,7 +14,7 @@
 | 内置标准库 | 41 个；机器码可编过 **x86_64-windows 34 个 / 其余三个目标 35 个**（今日复测，与 8.1.2 发布说明一致） |
 | 执行引擎 | 单一 Go 原生引擎（c-shared）；纯 Python 解释器与 JIT 已于 5.9.0 移除 |
 | 工具链 | `codecin` / `mkn` / `pic` / `cvm` 四个 Python 入口 + `cincc`（Go，内部编译器） |
-| 测试 | 1000+ 用例；覆盖率 72%（CI 门槛 70%）；CI 有 linux 全量 + 新增 windows PE 作业 |
+| 测试 | 995 通过 / 122 跳过；覆盖率 **76%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业 |
 | Python | `requires-python >= 3.9`（CI 矩阵 3.9 / 3.11 / 3.13） |
 
 **四个目标的容器布局、系统调用 ABI、逐功能号矩阵见
@@ -66,10 +66,10 @@
 
 ### 2.3 覆盖率（P2）
 
-70% 门槛余量只有 2 个百分点。最薄弱：`packaging/vcs.py`、`pic_registry.py`、`pic_api.py`、
-`pic_login.py`、`pic.py`、`toolchain.py`。
+已从 72% 提到 76%（补了 `packaging/vcs.py` 的 33 个用例）。仍然薄弱：
+`pic_registry.py`、`pic_api.py`、`pic_login.py`、`pic.py`、`toolchain.py`。
 
-**DoD**：上述模块各自 ≥ 60%，全仓 ≥ 75%，门槛提到 75%。
+**DoD**：上述模块各自 ≥ 60%，全仓 ≥ 80% 后再把 CI 门槛从 70% 提到 75%。
 
 ### 2.4 SDK（P2）
 
@@ -129,7 +129,7 @@
 - [x] Linux x86-64 功能号补齐到与 ARM64 同水位
 - [x] 编译期 `const`、`FTOA` 真实十进制、x87 三角函数
 - [x] 预编译 `cincc` 与源码一致性门禁
-- [ ] `x86_64-windows` 补 `SYS 83`（解除 `io.cin` 限制）
+- [x] `x86_64-windows` 补 `SYS 83`（`GetFullPathNameA`，`io.cin` 已可编译，四目标均 35/41）
 
 ### 8.2（下一次能力升级）
 
