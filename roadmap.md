@@ -14,7 +14,7 @@
 | 内置标准库 | 41 个；机器码可编过 **x86_64-windows 34 个 / 其余三个目标 35 个**（今日复测，与 8.1.2 发布说明一致） |
 | 执行引擎 | 单一 Go 原生引擎（c-shared）；纯 Python 解释器与 JIT 已于 5.9.0 移除 |
 | 工具链 | `codecin` / `mkn` / `pic` / `cvm` 四个 Python 入口 + `cincc`（Go，内部编译器） |
-| 测试 | 995 通过 / 122 跳过；覆盖率 **76%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业 |
+| 测试 | 1072 通过 / 63 跳过；覆盖率 **80%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业 |
 | Python | `requires-python >= 3.9`（CI 矩阵 3.9 / 3.11 / 3.13） |
 
 **四个目标的容器布局、系统调用 ABI、逐功能号矩阵见
@@ -57,6 +57,15 @@
 **DoD**：每补一个功能号，`cincc -target <t>` 编出对应库的产物，并新增一条**真实执行**
 测试（Windows 本机跑 PE / AArch64 走 `mc/emu_test.go` 差分），不许只验证「能编译」。
 
+### 2.1.1 本机已可完整验证 C 路径（P2，本轮完成）
+
+装上 clang（llvm-mingw，`CODECIN_CC_X86_64_WINDOWS` 指向它）后，此前长期 skip 的
+对象链接（`--emit-object`/`--link`/`--emit-archive`）与 AOT C 路径（`--build-exe`）
+用例全部真实执行并通过，`--build-exe` 端到端产出静态 PE 并可运行。
+
+仍未验证：`x86_64-linux` 目标的交叉编译（Windows 上需要 Linux sysroot 的交叉
+工具链，`llvm-mingw` 编不出 ELF）—— 这条仍由 CI 的 ubuntu 作业覆盖。
+
 ### 2.2 真机验证（P1）
 
 - `x86_64-linux` 的 `SYS 58/83/84–88` 与 `aarch64-*` 两个目标：目前只有「逐条 objdump
@@ -66,10 +75,11 @@
 
 ### 2.3 覆盖率（P2）
 
-已从 72% 提到 76%（补了 `packaging/vcs.py` 的 33 个用例）。仍然薄弱：
-`pic_registry.py`、`pic_api.py`、`pic_login.py`、`pic.py`、`toolchain.py`。
+已从 72% 提到 **80%**（补了 `packaging/vcs.py` 33 例、`pic_registry.py` 18 例，
+并把「缺 C 工具链」掩盖的对象链接 / AOT 用例真正跑起来）。仍然薄弱：
+`pic_api.py`、`pic_login.py`、`pic.py`、`toolchain.py`。
 
-**DoD**：上述模块各自 ≥ 60%，全仓 ≥ 80% 后再把 CI 门槛从 70% 提到 75%。
+**DoD**：上述模块各自 ≥ 60%，再在 CI 上实测一轮覆盖率后把门槛提到 75%。
 
 ### 2.4 SDK（P2）
 

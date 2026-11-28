@@ -24,7 +24,7 @@
 
 ```
 Code CIN/
-├── cpu.py                  # 入口 (转发到 codecin.cli)
+├── cli.py                  # 入口 (转发到 codecin.cli)
 ├── codecin/                   # 主 Python 包
 │   ├── __init__.py         # 包导出: CPU / Config / Opcode / 异常类 / __version__
 │   ├── cli.py              # 命令行入口: 参数解析 -> 加载 -> 调用原生引擎执行
@@ -134,9 +134,9 @@ powershell -ExecutionPolicy Bypass -File codecin\native\build.ps1   # Windows
 sh codecin/native/build.sh                                          # Linux / macOS / Termux
 
 codecin basic.cin                     # CIN 程序 (console script, pyproject 定义)
-python cpu.py basic.cin               # 等价入口 (仓库根的 cpu.py 转发到 codecin.cli)
-python cpu.py test_asm.asm            # 汇编程序
-python cpu.py program.pl              # PL 关键字风格汇编
+python cli.py basic.cin               # 等价入口 (仓库根的 cli.py 转发到 codecin.cli)
+python cli.py test_asm.asm            # 汇编程序
+python cli.py program.pl              # PL 关键字风格汇编
 codecin --help                        # 完整帮助
 codecin --build-info                  # 版本 / 解释器 / 平台 / 原生库 / 包路径
 ```
@@ -303,7 +303,7 @@ python -c "from codecin import native; print(native.get_engine())"
 Go 是语言实现的**唯一核心** (编译器 / 字节码 VM / CROM / AOT 产物运行时 / `cincc`),
 但**不提供用户命令行入口**: `codecin/native/` 下允许的 `package main` 只有
 c-shared 库入口 `main.go` 与编译器命令 `cmd/cincc/`。唯一用户 CLI 是 Python 侧
-(`python cpu.py` / 安装后的 `codecin` console script)。
+(`python cli.py` / 安装后的 `codecin` console script)。
 
 这避免了历史上"两套 CLI、两套语义、产物不对应"的问题:
 
@@ -349,9 +349,9 @@ codecin basic.sdgcc                               # 直接运行
 生成与执行:
 
 ```bash
-python cpu.py basic.cin --compile-only -o basic.bin   # 显式写兼容 BIN v3
-python cpu.py basic.cin --compile                     # 编译并继续执行
-python cpu.py basic.bin                               # 直接运行字节码
+python cli.py basic.cin --compile-only -o basic.bin   # 显式写兼容 BIN v3
+python cli.py basic.cin --compile                     # 编译并继续执行
+python cli.py basic.bin                               # 直接运行字节码
 ```
 
 ### .crom (内存镜像, v4 段式)
@@ -369,9 +369,9 @@ v4 只保存**已分配的 4 KiB 页** (段式), 1 GiB 逻辑内存不再整块�
 | 0x10 | N | Body | 段表 (addr u64 + len u64 + data) , 可整体 zlib 压缩 |
 
 ```bash
-python cpu.py basic.cin --save                  # 运行后保存 basic.crom (zlib)
-python cpu.py basic.cin --save --no-compress    # 不压缩
-python cpu.py --crom basic.crom                 # 加载镜像运行
+python cli.py basic.cin --save                  # 运行后保存 basic.crom (zlib)
+python cli.py basic.cin --save --no-compress    # 不压缩
+python cli.py --crom basic.crom                 # 加载镜像运行
 ```
 
 旧版 CROM v3 (整块内存) 可读入, 但写出始终是 v4。
@@ -390,10 +390,10 @@ python cpu.py --crom basic.crom                 # 加载镜像运行
 linux/arm64; macOS / windows-arm64 需显式 `--build-backend native` 或 `vm`。
 
 ```bash
-python cpu.py basic.cin --build-exe basic            # 本机平台
-python cpu.py basic.cin --build-exe app --build-target linux/amd64 --build-static
-python cpu.py basic.cin --build-exe app --build-backend native --optimize 3
-python cpu.py basic.cin --build-exe app --build-debug
+python cli.py basic.cin --build-exe basic            # 本机平台
+python cli.py basic.cin --build-exe app --build-target linux/amd64 --build-static
+python cli.py basic.cin --build-exe app --build-backend native --optimize 3
+python cli.py basic.cin --build-exe app --build-debug
 ```
 
 实现要点:
@@ -554,7 +554,7 @@ pip install -r requirements-dev.txt   # rich + pytest + ruff
 python -m pytest                      # 编译/装载/执行端到端 + 各特性回归 + CLI
 python script/gen_isa_docs.py --check     # docs/ISA.md 操作码表与 codecin/isa.py 同步
 python script/gen_native_isa.py --check   # native/isa_gen.go 与 codecin/isa.py 同步
-ruff check codecin cpu.py script tests
+ruff check .                         # 按仓库根的 [tool.ruff] 配置检查全仓
 ```
 
 测试内容概要 (`tests/`, 与原生库强相关用例需先编译好原生库):
@@ -572,18 +572,18 @@ ruff check codecin cpu.py script tests
 ### 手动验证清单
 
 ```bash
-python cpu.py basic.cin                        # 原生引擎执行, 输出正确
-python cpu.py test_asm.asm                     # 汇编路径
-python cpu.py basic.cin --compile-only -o basic.bin
-python cpu.py basic.bin                        # 字节码路径与直接运行输出一致
-python cpu.py basic.cin --save
-python cpu.py --crom basic.crom                # CROM 往返一致
+python cli.py basic.cin                        # 原生引擎执行, 输出正确
+python cli.py test_asm.asm                     # 汇编路径
+python cli.py basic.cin --compile-only -o basic.bin
+python cli.py basic.bin                        # 字节码路径与直接运行输出一致
+python cli.py basic.cin --save
+python cli.py --crom basic.crom                # CROM 往返一致
 ```
 
 AOT 产物独立运行:
 
 ```bash
-python cpu.py basic.cin --build-exe basic   # AOT 编译为独立可执行文件
+python cli.py basic.cin --build-exe basic   # AOT 编译为独立可执行文件
 ./basic                                     # 独立运行 (Windows 产物为 basic.exe)
 ```
 
