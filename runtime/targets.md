@@ -156,6 +156,7 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 | 80–82 | `path_join` / `path_basename` / `path_dirname` | — | — | ✓ | ✓ |
 | 83 | `path_abs` | ✓ | ✓ | ✓ | ✓ |
 | 93–96 | `cpu_count` / `arch_name` / `mem_info` / `is_android` | — | ✓ | — | — |
+| 129–131 | `arg_count` / `arg` / `readline` | — | ✓ | — | — |
 | 84–88 | `file_copy` / `file_move` / `dir_remove` / `is_dir` / `file_mtime` | ✓ | ✓ | ✓ | ✓ |
 | 89–92 | `temp_dir` / `chdir` / `time_ms` / `sleep_ms` | ✓ | ✓ | ✓ | ✓ |
 | 137 | `allocframe` | ✓ | ✓ | ✓ | ✓ |
@@ -169,7 +170,7 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 | 97–99 | `http_get` / `http_post` / `download` | HTTP 封装不可用（`net.cin` 实际先卡在 145） |
 | 100–102 | `sha256` / `base64` | — |
 | 117–125、128 | 键盘轮询与 GUI 窗口/鼠标 | `key.cin`（117）、`gui.cin`（119）编译失败 |
-| 129–131 | `arg_count` / `arg` / `readline` | `gostd.cin` 失败（SYS 129）；`--native` 程序拿不到命令行参数 |
+| 129–131 | `arg_count` / `arg` / `readline` | 仅 `x86_64-windows` 已实现; 其余三个目标仍报 `暂不支持指令: SYS 129`（`gostd.cin` 因此只在 Windows 的机器码路径可用） |
 | 140–144 | FFI `dlopen` / `dlsym` / `ffi_call` | `ffi.cin` 失败（SYS 140） |
 | 145–146 | `http_req` / `http_code` | `net.cin` 失败（SYS 145） |
 | 157 | `dns_lookup` | 只能对 `tcp_dial` 直连 IP |

@@ -1,6 +1,6 @@
 # Code CIN 后续更新目标（Roadmap）
 
-> 起点：**8.1.2（2026-11-15）**
+> 起点：**8.2.0（2026-11-28）**
 > 主线方向：**CIN → Go 编译器 → 目标机器码**，Python 只保留 CLI 与日志。
 > 本文按「已落地 / 待补 / 已决 / 待决」组织，每项都给可验收的完成定义（DoD）。
 
@@ -11,10 +11,10 @@
 | 维度 | 现状 |
 |---|---|
 | 机器码目标 | `x86_64-linux`（ELF64）、`x86_64-windows`（PE32+）、`aarch64-linux`（ELF64）、`aarch64-darwin`（Mach-O + ad-hoc 签名）四个目标均可产出 |
-| 内置标准库 | 41 个；机器码可编过 **x86_64-windows 34 个 / 其余三个目标 35 个**（今日复测，与 8.1.2 发布说明一致） |
+| 内置标准库 | 41 个；机器码可编过 **x86_64-windows 36 个 / 其余三个目标 35 个**（8.2.0 复测：Windows 因补齐 `SYS 83/93–96/129–131` 反超） |
 | 执行引擎 | 单一 Go 原生引擎（c-shared）；纯 Python 解释器与 JIT 已于 5.9.0 移除 |
 | 工具链 | `codecin` / `mkn` / `pic` / `cvm` 四个 Python 入口 + `cincc`（Go，内部编译器） |
-| 测试 | 1103 通过 / 63 跳过；覆盖率 **80%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业，且 integration 作业会构建 cincc 以真正跑机器码用例 |
+| 测试 | 1110 通过 / 63 跳过；覆盖率 **80%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业，integration 作业会构建 cincc 以真正跑机器码用例 |
 | Python | `requires-python >= 3.9`（CI 矩阵 3.9 / 3.11 / 3.13） |
 
 **四个目标的容器布局、系统调用 ABI、逐功能号矩阵见
@@ -45,10 +45,10 @@
 
 | SYS | 名称 | 对应库 | 备注 |
 |---:|---|---|---|
-| 68 | TERMUX 专用 | `termux` | Termux 专属，Linux 侧可先返回「不支持」并说明 |
+| 68 | TERMUX 专用 | `termux` | Termux 专属；桌面平台可明确报不支持 |
 | 117 | KEY* | `key` | 需要控制台输入（Win32 `ReadConsoleInput` / termios raw） |
 | 119 | GUI* | `gui` | 需要窗口句柄表与事件循环，工作量最大 |
-| 129 | GOSTD* | `gostd` | 一批 Go 标准库等价能力 |
+| ~~129–131~~ | ~~`arg_count` / `arg` / `readline`~~ | `gostd` | **8.2.0 已在 Windows 实现**（其余三目标仍缺） |
 | 140 | FFI* | `ffi` | 需要 `dlopen`/`dlsym`/`LoadLibrary` |
 | 145 | NET*（TCP/UDP/DNS） | `net` | 目前只有 `x86_64-linux` 有 TCP/UDP |
 
@@ -133,6 +133,16 @@
 ---
 
 ## 5. 里程碑看板
+
+### 8.2.0（已发布，2026-11-28）
+
+- [x] `x86_64-windows` 补 `SYS 83` / `93–96` / `129–131`
+- [x] `gostd.cin` 在 Windows 机器码路径可编译（36/41）
+- [x] CI 构建 cincc 并加 Windows PE 作业（机器码路径不再静默 skip）
+- [x] SDK Python 封装 + 四平台加载说明
+- [x] 覆盖率 72% → 80%，`docs/` 归属与 roadmap 对齐
+- [ ] 上述功能号补齐到两个 Linux 目标与 `aarch64-darwin`
+- [ ] 四目标产物在 CI 里真实执行（x86-64 本机 / arm64 走 qemu）
 
 ### 8.1.x（维护）
 
