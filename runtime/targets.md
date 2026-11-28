@@ -155,6 +155,7 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 | 63 / 66 | `os_name` / `cwd` | ✓ | ✓ | ✓ | ✓ |
 | 80–82 | `path_join` / `path_basename` / `path_dirname` | — | — | ✓ | ✓ |
 | 83 | `path_abs` | ✓ | ✓ | ✓ | ✓ |
+| 93–96 | `cpu_count` / `arch_name` / `mem_info` / `is_android` | — | ✓ | — | — |
 | 84–88 | `file_copy` / `file_move` / `dir_remove` / `is_dir` / `file_mtime` | ✓ | ✓ | ✓ | ✓ |
 | 89–92 | `temp_dir` / `chdir` / `time_ms` / `sleep_ms` | ✓ | ✓ | ✓ | ✓ |
 | 137 | `allocframe` | ✓ | ✓ | ✓ | ✓ |
@@ -165,7 +166,6 @@ macOS 对 arm64 可执行文件的签名是硬性要求，缺签名的进程会�
 
 | 功能号 | 能力 | 缺了会怎样 |
 | --- | --- | --- |
-| 93–96 | `cpu_count` / `arch_name` / `mem_info` / `is_android` | `cincc: x86-64 后端暂不支持指令: SYS 93`（ARM64 前缀为 `ARM64`） |
 | 97–99 | `http_get` / `http_post` / `download` | HTTP 封装不可用（`net.cin` 实际先卡在 145） |
 | 100–102 | `sha256` / `base64` | — |
 | 117–125、128 | 键盘轮询与 GUI 窗口/鼠标 | `key.cin`（117）、`gui.cin`（119）编译失败 |

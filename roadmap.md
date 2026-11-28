@@ -14,7 +14,7 @@
 | 内置标准库 | 41 个；机器码可编过 **x86_64-windows 34 个 / 其余三个目标 35 个**（今日复测，与 8.1.2 发布说明一致） |
 | 执行引擎 | 单一 Go 原生引擎（c-shared）；纯 Python 解释器与 JIT 已于 5.9.0 移除 |
 | 工具链 | `codecin` / `mkn` / `pic` / `cvm` 四个 Python 入口 + `cincc`（Go，内部编译器） |
-| 测试 | 1072 通过 / 63 跳过；覆盖率 **80%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业 |
+| 测试 | 1103 通过 / 63 跳过；覆盖率 **80%**（CI 门槛 70%）；CI 有 linux 全量 + windows PE 作业，且 integration 作业会构建 cincc 以真正跑机器码用例 |
 | Python | `requires-python >= 3.9`（CI 矩阵 3.9 / 3.11 / 3.13） |
 
 **四个目标的容器布局、系统调用 ABI、逐功能号矩阵见
@@ -75,11 +75,13 @@
 
 ### 2.3 覆盖率（P2）
 
-已从 72% 提到 **80%**（补了 `packaging/vcs.py` 33 例、`pic_registry.py` 18 例，
-并把「缺 C 工具链」掩盖的对象链接 / AOT 用例真正跑起来）。仍然薄弱：
-`pic_api.py`、`pic_login.py`、`pic.py`、`toolchain.py`。
+已从 72% 提到 **80%**：`packaging/vcs.py` 33 例、`pic_registry.py` 18 例、
+`pic_api.py` 31 例，并把「缺 C 工具链」掩盖的对象链接 / AOT 用例真正跑起来。
+各模块现状：`pic_registry.py` 85%、`pic_api.py` 82%、`pic_login.py` 66%、
+`packaging/vcs.py` 61%（余下是 HTTP/进程分支）。仍偏弱：`pic.py`、`toolchain.py`。
 
-**DoD**：上述模块各自 ≥ 60%，再在 CI 上实测一轮覆盖率后把门槛提到 75%。
+**DoD**：在 CI 上实测一轮真实覆盖率后，把 `--cov-fail-under` 从 70% 提到 75%
+（本机已 80%，但 CI 口径需实测，不在本地猜）。
 
 ### 2.4 SDK（P2）
 
